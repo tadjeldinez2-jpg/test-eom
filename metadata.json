@@ -1,0 +1,6 @@
+{
+  "name": "El-Djazair Retail",
+  "description": "A premium Algerian e-commerce storefront with Cash on Delivery ordering and a fully functional admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,134 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Catch-all security layer (implicit deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Functions ---
+    
+    // Checks if user is authenticated and details are correct
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Administrator checks: Checks collection or bootstrapped email
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == "tadjeldinez2@gmail.com" ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ID verification pattern to prevent buffer overflows or injection
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Product schema validation helper
+    function isValidProduct(p) {
+      return p.keys().hasAll(['name', 'price', 'category_id', 'stock', 'images']) &&
+             p.keys().size() <= 8 &&
+             p.name is string && p.name.size() > 0 && p.name.size() <= 200 &&
+             p.price is number && p.price >= 0 &&
+             p.category_id is string && p.category_id.size() <= 128 &&
+             p.stock is number && p.stock >= 0 &&
+             p.images is list && p.images.size() <= 10 &&
+             (!p.keys().hasAny(['featured']) || p.featured is bool) &&
+             (!p.keys().hasAny(['description']) || (p.description is string && p.description.size() <= 5000));
+    }
+
+    // Category schema validation helper
+    function isValidCategory(c) {
+      return c.keys().hasAll(['name']) &&
+             c.keys().size() <= 3 &&
+             c.name is string && c.name.size() > 0 && c.name.size() <= 100 &&
+             (!c.keys().hasAny(['image']) || (c.image is string && c.image.size() <= 1000));
+    }
+
+    // Order schema validation helper
+    function isValidOrder(o) {
+      return o.keys().hasAll(['customer_name', 'phone', 'wilaya', 'commune', 'address', 'product_id', 'quantity', 'shipping_price', 'total_price', 'status']) &&
+             o.keys().size() <= 14 &&
+             o.customer_name is string && o.customer_name.size() > 0 && o.customer_name.size() <= 150 &&
+             o.phone is string && o.phone.size() >= 8 && o.phone.size() <= 30 &&
+             o.wilaya is string && o.wilaya.size() > 0 && o.wilaya.size() <= 50 &&
+             o.commune is string && o.commune.size() > 0 && o.commune.size() <= 50 &&
+             o.address is string && o.address.size() > 0 && o.address.size() <= 500 &&
+             o.product_id is string && o.product_id.size() <= 128 &&
+             o.quantity is number && o.quantity >= 1 &&
+             o.shipping_price is number && o.shipping_price >= 0 &&
+             o.total_price is number && o.total_price >= 0 &&
+             o.status is string && o.status in ["New", "Confirmed", "Shipped", "Delivered", "Cancelled"] &&
+             (!o.keys().hasAny(['notes']) || (o.notes is string && o.notes.size() <= 1000)) &&
+             (!o.keys().hasAny(['product_name']) || (o.product_name is string && o.product_name.size() <= 200)) &&
+             (!o.keys().hasAny(['created_at']) || o.created_at is timestamp);
+    }
+
+    // Shipping price schema validation helper
+    function isValidShippingPrice(s) {
+      return s.keys().hasAll(['wilaya', 'price']) &&
+             s.keys().size() <= 2 &&
+             s.wilaya is string && s.wilaya.size() > 0 && s.wilaya.size() <= 50 &&
+             s.price is number && s.price >= 0;
+    }
+
+    // Utility shortcuts
+    function incoming() {
+      return request.resource.data;
+    }
+    
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Collection Routes ---
+
+    // Admins Collection
+    match /admins/{adminId} {
+      allow read: if isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow write: if false; // Provisioned securely via console or bootstrap only
+    }
+
+    // Products Collection
+    match /products/{productId} {
+      allow get, list: if true; // Everyone can browse product details
+      allow create: if isAdmin() && isValidId(productId) && isValidProduct(incoming());
+      allow update: if isAdmin() && isValidProduct(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // Categories Collection
+    match /categories/{categoryId} {
+      allow get, list: if true; // Everyone can list categories
+      allow create: if isAdmin() && isValidId(categoryId) && isValidCategory(incoming());
+      allow update: if isAdmin() && isValidCategory(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // Shipping Prices Collection
+    match /shippingPrices/{shippingPriceId} {
+      allow get, list: if true; // Public checkout needs access to calculate shipping
+      allow create: if isAdmin() && isValidId(shippingPriceId) && isValidShippingPrice(incoming());
+      allow update: if isAdmin() && isValidShippingPrice(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // Orders Collection (COD Orders)
+    match /orders/{orderId} {
+      // PII Isolation: Only admin users can read, view, or inventory orders
+      allow get, list: if isAdmin();
+      
+      // Guest users can submit new orders, subject to validation
+      allow create: if isValidId(orderId) && isValidOrder(incoming()) && incoming().status == "New";
+      
+      // Admin users have status management access to update status (e.g. Confirm, Ship) or edit order
+      allow update: if isAdmin() && isValidOrder(incoming());
+      
+      // Admin only deletes
+      allow delete: if isAdmin();
+    }
+  }
+}

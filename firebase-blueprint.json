@@ -1,0 +1,120 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A product listed in the store.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique product ID" },
+        "name": { "type": "string", "description": "Name of the product" },
+        "description": { "type": "string", "description": "Detailed description" },
+        "price": { "type": "number", "description": "Price in DZD" },
+        "category_id": { "type": "string", "description": "Reference to the Category ID" },
+        "stock": { "type": "number", "description": "Available stock quantity" },
+        "featured": { "type": "boolean", "description": "Whether the product is featured on homepage" },
+        "images": { "type": "array", "description": "Array of image URLs" },
+        "created_at": { "type": "string", "format": "date-time", "description": "Creation timestamp" }
+      },
+      "required": ["name", "price", "category_id", "stock", "images"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Product categories in the store.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique category ID" },
+        "name": { "type": "string", "description": "Category name" },
+        "image": { "type": "string", "description": "Category representation image or icon name" }
+      },
+      "required": ["name"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A purchase order containing customer and shipping details.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Order unique ID" },
+        "customer_name": { "type": "string", "description": "Customer Full Name" },
+        "phone": { "type": "string", "description": "Algerian Phone number" },
+        "wilaya": { "type": "string", "description": "Customer Wilaya (Province)" },
+        "commune": { "type": "string", "description": "Customer Commune" },
+        "address": { "type": "string", "description": "Full shipping address" },
+        "notes": { "type": "string", "description": "Optional notes from customer" },
+        "product_id": { "type": "string", "description": "ID of the purchased product" },
+        "product_name": { "type": "string", "description": "Denormalized name of the product purchased" },
+        "quantity": { "type": "number", "description": "Quantity purchased" },
+        "shipping_price": { "type": "number", "description": "Shipping cost based on Wilaya" },
+        "total_price": { "type": "number", "description": "Total price including product times quantity plus shipping" },
+        "status": { "type": "string", "enum": ["New", "Confirmed", "Shipped", "Delivered", "Cancelled"], "description": "Order status" },
+        "created_at": { "type": "string", "format": "date-time", "description": "Time order was submitted" }
+      },
+      "required": ["customer_name", "phone", "wilaya", "commune", "address", "product_id", "quantity", "shipping_price", "total_price", "status"]
+    },
+    "ShippingPrice": {
+      "title": "ShippingPrice",
+      "description": "Shipping cost mapped to a specific Wilaya.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique record ID" },
+        "wilaya": { "type": "string", "description": "Name of the Wilaya" },
+        "price": { "type": "number", "description": "Shipping price in DZD" }
+      },
+      "required": ["wilaya", "price"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized store administrator profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The Firebase User UID of the admin" },
+        "email": { "type": "string", "description": "Email address of the admin" }
+      },
+      "required": ["email"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "General customized configurations for the store.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The settings ID (usually 'store')" },
+        "brand_name": { "type": "string", "description": "Custom Brand Name" },
+        "logo_url": { "type": "string", "description": "Custom Brand Logo Image URL" },
+        "facebook_url": { "type": "string", "description": "Custom Facebook URL or Page" },
+        "instagram_url": { "type": "string", "description": "Custom Instagram Handle or URL" },
+        "tiktok_url": { "type": "string", "description": "Custom TikTok Page or URL" },
+        "whatsapp_number": { "type": "string", "description": "Custom WhatsApp Phone number/link for contact" },
+        "location_text": { "type": "string", "description": "Custom Address or physical office description" },
+        "hero_title": { "type": "string", "description": "Custom Hero Title text" },
+        "hero_subtitle": { "type": "string", "description": "Custom Hero Subheading text" },
+        "hero_product_id": { "type": "string", "description": "Custom Selected product ID displayed in spotlight" }
+      },
+      "required": ["brand_name"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "A collection containing all products on sale."
+    },
+    "/categories/{categoryId}": {
+      "schema": "Category",
+      "description": "A collection of product categories."
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Cash on Delivery user order submissions."
+    },
+    "/shippingPrices/{shippingPriceId}": {
+      "schema": "ShippingPrice",
+      "description": "Stores mapping of Wilaya-specific shipping costs."
+    },
+    "/admins/{adminId}": {
+      "schema": "Admin",
+      "description": "Collection of designated administrator user IDs."
+    },
+    "/settings/{settingsId}": {
+      "schema": "StoreSettings",
+      "description": "Customizable branding and contact endpoints."
+    }
+  }
+}
